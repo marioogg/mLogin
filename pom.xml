@@ -19,13 +19,46 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <lombok.version>1.18.48</lombok.version>
     </properties>
 
     <repositories>
         <repository>
             <id>marioogg</id>
-            <url>https://maven.marioogg.dev/repository/public/</url>
+            <url>https://maven.marioogg.dev/public</url>
         </repository>
     </repositories>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.15.0</version>
+                    <configuration>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
+    <distributionManagement>
+        <repository>
+            <id>marioogg-releases</id>
+            <url>https://maven.marioogg.dev/releases</url>
+        </repository>
+        <snapshotRepository>
+            <id>marioogg-snapshots</id>
+            <url>https://maven.marioogg.dev/snapshots</url>
+        </snapshotRepository>
+    </distributionManagement>
 
 </project>
