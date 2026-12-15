@@ -31,7 +31,10 @@ import me.marioogg.mlogin.core.model.AuthState;
 import me.marioogg.mlogin.core.util.UuidUtil;
 import me.marioogg.mlogin.velocity.VelocityPlugin;
 import me.marioogg.mlogin.velocity.util.MojangApi;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public class LoginListener {
@@ -46,27 +49,34 @@ public class LoginListener {
         this.users = users;
     }
 
+    // Async: it asks SQL and maybe Mojang
     @Subscribe(order = PostOrder.EARLY)
     public EventTask onPreLogin(PreLoginEvent event) {
         String username = event.getUsername();
-        UUID offlineUuid = UuidUtil.offlineUuid(username);
+        return EventTask.async(() -> event.setResult(decide(username)));
+    }
 
-        if (!VelocityPlugin.getInstance().getConfig().getBoolean("mojang-check.enabled", true)){
-            event.setResult(PreLoginEvent.PreLoginComponentResult.forceOfflineMode());
-            return null;
+    private PreLoginEvent.PreLoginComponentResult decide(String username) {
+        // The offline UUID depends on the case, so "bob" and "Bob" would be two accounts with one name
+        Optional<String> registered = users.findUsernameIgnoreCase(username);
+        if (registered.isPresent() && !registered.get().equals(username)) {
+            return denied("This account is registered as " + registered.get() + ". Join with that exact name.");
         }
 
-        if (users.exists(offlineUuid)) {
-            event.setResult(PreLoginEvent.PreLoginComponentResult.forceOfflineMode());
-            return null;
+        boolean mojangCheck = VelocityPlugin.getInstance().getConfig().getBoolean("mojang-check.enabled", true);
+        if (!mojangCheck || users.exists(UuidUtil.offlineUuid(username))) {
+            return PreLoginEvent.PreLoginComponentResult.forceOfflineMode();
         }
 
-        return EventTask.async(() -> {
-            boolean premiumName = MojangApi.usernameExists(username);
-            event.setResult(premiumName
-                    ? PreLoginEvent.PreLoginComponentResult.forceOnlineMode()
-                    : PreLoginEvent.PreLoginComponentResult.forceOfflineMode());
-        });
+        return switch (MojangApi.lookup(username)) {
+            case PREMIUM -> PreLoginEvent.PreLoginComponentResult.forceOnlineMode();
+            case NOT_PREMIUM -> PreLoginEvent.PreLoginComponentResult.forceOfflineMode();
+            case UNKNOWN -> denied("We could not check your account with Mojang. Please try again in a minute.");
+        };
+    }
+
+    private static PreLoginEvent.PreLoginComponentResult denied(String reason) {
+        return PreLoginEvent.PreLoginComponentResult.denied(Component.text(reason, NamedTextColor.RED));
     }
 
     @Subscribe

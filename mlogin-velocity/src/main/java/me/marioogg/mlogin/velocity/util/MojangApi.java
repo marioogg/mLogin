@@ -30,10 +30,14 @@ public final class MojangApi {
             .connectTimeout(Duration.ofSeconds(3))
             .build();
 
+    public enum Lookup { PREMIUM, NOT_PREMIUM, UNKNOWN }
+
     private MojangApi() {
     }
 
-    public static boolean usernameExists(String username) {
+    // Only a "not found" means cracked. A 429 counts as UNKNOWN: anyone can cause one by joining
+    // with many names, and a premium name taken as cracked could then be registered by them
+    public static Lookup lookup(String username) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("https://api.mojang.com/users/profiles/minecraft/" + username))
@@ -41,11 +45,15 @@ public final class MojangApi {
                     .GET()
                     .build();
 
-            HttpResponse<Void> response = CLIENT.send(request, HttpResponse.BodyHandlers.discarding());
-            return response.statusCode() == 200;
+            int status = CLIENT.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
+            if (status == 200) return Lookup.PREMIUM;
+            if (status == 204 || status == 404) return Lookup.NOT_PREMIUM;
+
+            Log.getLogger().warn("Mojang API answered " + status + " for '" + username + "', the login was refused.");
+            return Lookup.UNKNOWN;
         } catch (Exception e) {
-            Log.getLogger().warn("Could not call Mojang API for '" + username + "'. He'll be handled as a cracked player.", e);
-            return false;
+            Log.getLogger().warn("Could not call Mojang API for '" + username + "', the login was refused.", e);
+            return Lookup.UNKNOWN;
         }
     }
 }

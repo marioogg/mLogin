@@ -73,6 +73,24 @@ public class SQLUserRepository implements UserRepository {
     }
     
 
+    // LOWER on both sides: the table may use a case-sensitive collation
+    @Override
+    public Optional<String> findUsernameIgnoreCase(String username) {
+        String query = "SELECT username FROM mlogin_users WHERE LOWER(username) = LOWER(?) LIMIT 1";
+        try (Connection con = sql.getConnection();
+             PreparedStatement stmt = con.prepareStatement(query)) {
+            stmt.setString(1, username);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.ofNullable(rs.getString("username"));
+                }
+            }
+        } catch (SQLException e) {
+            Log.getLogger().error("Error looking up the username " + username, e);
+        }
+        return Optional.empty();
+    }
+
     @Override
     public void save(UUID uuid, String username, String passwordHash) {
         String query = "INSERT INTO mlogin_users (uuid, username, password) VALUES (?, ?, ?) " +

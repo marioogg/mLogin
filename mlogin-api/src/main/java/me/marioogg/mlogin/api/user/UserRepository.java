@@ -25,6 +25,9 @@ public interface UserRepository {
 
     boolean exists(UUID uuid);
 
+    // The registered name as it was written, for a name that may differ only in case
+    Optional<String> findUsernameIgnoreCase(String username);
+
     void save(UUID uuid, String username, String passwordHash);
 
     void delete(UUID uuid);

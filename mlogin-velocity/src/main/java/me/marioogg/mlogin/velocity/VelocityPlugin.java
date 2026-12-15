@@ -34,6 +34,7 @@ import me.marioogg.mlogin.core.encryption.EncryptionUtils;
 import me.marioogg.mlogin.core.protocol.LoginRateLimiter;
 import me.marioogg.mlogin.core.protocol.RedisRequestManager;
 import me.marioogg.mlogin.core.util.Log;
+import me.marioogg.mlogin.velocity.listener.AuthGateListener;
 import me.marioogg.mlogin.velocity.listener.LoginListener;
 import me.marioogg.mlogin.velocity.redis.VelocityRequestHandler;
 import me.marioogg.mlogin.velocity.repository.SQLUserRepository;
@@ -190,5 +191,11 @@ public class VelocityPlugin {
 
     private void loadListeners() {
         server.getEventManager().register(this, new LoginListener(authService, sessionService, userRepository));
+
+        String authServer = config.getString("auth-server", "lobby");
+        if (server.getServer(authServer).isEmpty()) {
+            logger.error("The auth-server '" + authServer + "' is not a server of this proxy: nobody will be able to log in.");
+        }
+        server.getEventManager().register(this, new AuthGateListener(server, authService, authServer));
     }
 }
