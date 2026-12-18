@@ -17,6 +17,9 @@
 package me.marioogg.mlogin.spigot.cache;
 
 import me.marioogg.mlogin.core.model.AuthState;
+import me.marioogg.mlogin.spigot.event.AuthStateChangeEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
 
 import java.util.Map;
 import java.util.UUID;
@@ -40,5 +43,20 @@ public class AuthStateCache {
 
     public boolean isLoggedIn(UUID uuid) {
         return states.get(uuid) == AuthState.LOGGED_IN;
+    }
+
+    // Main thread only. Stored before the event so listeners already see the new state
+    public void update(Player player, AuthState state) {
+        AuthState previous = states.put(player.getUniqueId(), state);
+        if (previous == state) return;
+
+        Bukkit.getPluginManager().callEvent(new AuthStateChangeEvent(player.getUniqueId(), previous, state));
+    }
+
+    // Always fires: a state cached before the player joined has not been announced yet
+    public void join(Player player, AuthState state) {
+        states.put(player.getUniqueId(), state);
+
+        Bukkit.getPluginManager().callEvent(new AuthStateChangeEvent(player.getUniqueId(), null, state));
     }
 }

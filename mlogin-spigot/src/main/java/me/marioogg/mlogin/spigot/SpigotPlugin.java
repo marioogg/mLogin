@@ -79,7 +79,7 @@ public class SpigotPlugin extends JavaPlugin {
 
         authCache = new AuthStateCache();
         requestManager = new RedisRequestManager(redis);
-        new AuthStateListener(redis, authCache).start();
+        new AuthStateListener(this, redis, authCache).start();
 
         getServer().getPluginManager().registerEvents(new JoinListener(this), this);
         getServer().getPluginManager().registerEvents(new QuitListener(this), this);

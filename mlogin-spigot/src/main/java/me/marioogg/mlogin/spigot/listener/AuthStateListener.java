@@ -22,17 +22,20 @@ import me.marioogg.mlogin.core.model.AuthMessage;
 import me.marioogg.mlogin.core.protocol.MessageChannel;
 import me.marioogg.mlogin.core.util.Log;
 import me.marioogg.mlogin.spigot.cache.AuthStateCache;
-import me.marioogg.mlogin.spigot.event.PlayerLogEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 import redis.clients.jedis.JedisPubSub;
 
 public class AuthStateListener {
 
+    private final Plugin plugin;
     private final RedisManager redis;
     private final AuthStateCache cache;
     private final Gson gson = new Gson();
 
-    public AuthStateListener(RedisManager redis, AuthStateCache cache) {
+    public AuthStateListener(Plugin plugin, RedisManager redis, AuthStateCache cache) {
+        this.plugin = plugin;
         this.redis = redis;
         this.cache = cache;
     }
@@ -43,8 +46,13 @@ public class AuthStateListener {
             public void onMessage(String channel, String message) {
                 try {
                     AuthMessage authMessage = gson.fromJson(message, AuthMessage.class);
-                    cache.set(authMessage.getUuid(), authMessage.getState());
-                    Bukkit.getPluginManager().callEvent(new PlayerLogEvent(authMessage));
+
+                    // Jedis thread: the event and Bukkit.getPlayer belong on the main thread
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        Player player = Bukkit.getPlayer(authMessage.getUuid());
+                        if (player != null) cache.update(player, authMessage.getState());
+                        else cache.set(authMessage.getUuid(), authMessage.getState());
+                    });
                 } catch (Exception e) {
                     Log.getLogger().error("Error parsing AuthMessage from Redis.", e);
                 }

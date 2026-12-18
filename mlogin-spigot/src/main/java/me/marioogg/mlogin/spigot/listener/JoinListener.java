@@ -52,6 +52,7 @@ public class JoinListener implements Listener {
 
         AuthState cached = plugin.getAuthCache().get(uuid);
         if (cached != null) {
+            plugin.getAuthCache().join(player, cached);
             announce(player, cached);
             return;
         }
@@ -61,7 +62,7 @@ public class JoinListener implements Listener {
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (!player.isOnline()) return;
                     AuthState state = stateFromResponse(response);
-                    plugin.getAuthCache().set(uuid, state);
+                    plugin.getAuthCache().join(player, state);
                     announce(player, state);
                 })
         );
